@@ -46,8 +46,7 @@
             {{ sortedLessons.length }} Lessons
           </span>
 
-          <!-- Shopping Cart Toggle Button:
-               Enabled only after at least 1 lesson is added to cart (or while inside cart so user can return) -->
+          <!-- Shopping Cart Toggle Button -->
           <button
             type="button"
             class="cart-nav-btn"
@@ -72,15 +71,42 @@
             <span class="hero-eyebrow">2026–27 Term Enrolment Open</span>
             <h2>Discover Inspiring After-School Classes</h2>
             <p>
-              Browse STEM, arts, languages, and sports activities across London campuses.
-              Sort by subject, location, price, or available spaces and book your spot in seconds.
+              Search across subjects, campuses, prices, or available spaces, filter by teacher,
+              and book your spot in seconds.
             </p>
           </div>
         </section>
 
-        <!-- Sort Toolbar -->
-        <section class="controls-card" aria-label="Lesson sorting controls">
+        <!-- Search, Sort & Teacher Filter Toolbar -->
+        <section class="controls-card" aria-label="Search, teacher filter, and sorting controls">
           <div class="controls-row">
+            <!-- Backend Search Input (Challenge: 6%) -->
+            <div class="control-group control-search">
+              <label for="search-input" class="control-label">
+                <i class="fa-solid fa-magnifying-glass"></i> Search Lessons
+              </label>
+              <div class="search-box">
+                <i class="fa-solid fa-magnifying-glass search-icon"></i>
+                <input
+                  id="search-input"
+                  type="text"
+                  v-model="searchQuery"
+                  v-on:input="onSearchInput"
+                  placeholder="Search topic, location, price, or spaces..."
+                  class="search-input"
+                />
+                <button
+                  v-if="searchQuery"
+                  type="button"
+                  class="search-clear"
+                  title="Clear search"
+                  v-on:click="clearSearch"
+                >
+                  <i class="fa-solid fa-xmark"></i>
+                </button>
+              </div>
+            </div>
+
             <div class="control-group">
               <label for="sort-attribute" class="control-label">
                 <i class="fa-solid fa-arrow-up-wide-short"></i> Sort By
@@ -117,7 +143,48 @@
               </div>
             </div>
           </div>
+
+          <!-- Teacher Filter Pills (Challenge: 8%) -->
+          <div v-if="teachers.length > 0" class="teacher-filter-bar">
+            <span class="control-label">
+              <i class="fa-solid fa-chalkboard-user"></i> Filter by Teacher
+            </span>
+            <div class="teacher-pills">
+              <button
+                type="button"
+                class="teacher-pill"
+                :class="{ active: selectedTeacherId === '' }"
+                v-on:click="selectTeacher('')"
+              >
+                All Teachers
+              </button>
+              <button
+                v-for="teacher in teachers"
+                :key="teacher._id || teacher.teacherId"
+                type="button"
+                class="teacher-pill"
+                :class="{ active: selectedTeacherId === teacher.teacherId }"
+                v-on:click="selectTeacher(teacher.teacherId)"
+              >
+                {{ teacher.firstName }} {{ teacher.lastName }}
+              </button>
+            </div>
+          </div>
         </section>
+
+        <!-- Active Teacher Info Banner -->
+        <div v-if="selectedTeacherInfo" class="active-filter-banner">
+          <div>
+            <i class="fa-solid fa-chalkboard-user"></i>
+            Showing <strong>{{ sortedLessons.length }}</strong>
+            {{ sortedLessons.length === 1 ? 'lesson' : 'lessons' }} taught by
+            <strong>{{ selectedTeacherInfo.firstName }} {{ selectedTeacherInfo.lastName }}</strong>
+            <span v-if="selectedTeacherInfo.specialty">({{ selectedTeacherInfo.specialty }})</span>
+          </div>
+          <button type="button" class="link-reset" v-on:click="selectTeacher('')">
+            Show all teachers
+          </button>
+        </div>
 
         <!-- Loading State -->
         <section v-if="isLoading" class="state-box">
@@ -139,7 +206,10 @@
         <section v-else-if="sortedLessons.length === 0" class="state-box">
           <i class="fa-solid fa-magnifying-glass"></i>
           <h3>No Lessons Found</h3>
-          <p>There are currently no lessons to display.</p>
+          <p>No lessons matched your current search or teacher filter.</p>
+          <button type="button" class="btn-primary" v-on:click="resetFilters">
+            <i class="fa-solid fa-rotate-left"></i> Reset Filters
+          </button>
         </section>
 
         <!-- Lessons Grid (v-for requirement) -->
@@ -182,6 +252,10 @@
               <h3 class="lesson-title">{{ lesson.topic }}</h3>
 
               <ul class="lesson-meta">
+                <li>
+                  <i class="fa-solid fa-chalkboard-user"></i>
+                  <span>{{ getTeacherName(lesson.teacherId) }}</span>
+                </li>
                 <li>
                   <i class="fa-solid fa-location-dot"></i>
                   <span>{{ lesson.location }}</span>
