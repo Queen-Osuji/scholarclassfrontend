@@ -21,12 +21,19 @@ createApp({
   data() {
     return {
       lessons: [],
+      teachers: [],
       cart: [],
       showCart: false,
       isLoading: false,
       errorMessage: "",
       sortBy: "topic", // "topic" | "location" | "price" | "space"
       sortOrder: "asc", // "asc" | "desc"
+
+      // Challenge features: Backend Search & Teacher Filter
+      searchQuery: "",
+      searchTimer: null,
+      selectedTeacherId: "",
+      selectedTeacherInfo: null,
 
       // Checkout form state
       customerName: "",
@@ -101,6 +108,22 @@ createApp({
 
   methods: {
     /**
+     * Syncs newly fetched lessons with items already sitting in the local cart
+     * so remaining spaces stay accurate even after searching or filtering teachers.
+     */
+    applyCartSpaces(rawLessons) {
+      return rawLessons.map((lesson) => {
+        const lessonId = lesson._id || lesson.topic;
+        const inCart = this.cart.find((item) => item.lessonId === lessonId);
+        const reserved = inCart ? inCart.quantity : 0;
+        return {
+          ...lesson,
+          space: Math.max(0, lesson.space - reserved)
+        };
+      });
+    },
+
+    /**
      * Fetch #1 (GET): Retrieves all lessons from the Express REST API.
      */
     fetchLessons() {
@@ -115,7 +138,7 @@ createApp({
           return response.json();
         })
         .then((data) => {
-          this.lessons = data;
+          this.lessons = this.applyCartSpaces(data);
           this.isLoading = false;
         })
         .catch((error) => {
@@ -124,6 +147,126 @@ createApp({
             `Unable to connect to ${API_BASE_URL}/lessons. Please ensure your Express server is running.`;
           this.isLoading = false;
         });
+    },
+
+    /**
+     * Challenge Fetch (GET /teachers): Loads all teachers for the filter bar & cards.
+     */
+    fetchTeachers() {
+      fetch(`${API_BASE_URL}/teachers`)
+        .then((response) => {
+          if (!response.ok) {
+            throw new Error(`Server responded with status ${response.status}`);
+          }
+          return response.json();
+        })
+        .then((data) => {
+          this.teachers = data;
+        })
+        .catch((error) => {
+          console.error("[Front-End] Failed to fetch teachers:", error);
+        });
+    },
+
+    /**
+     * Returns full teacher name for a lesson's teacherId.
+     */
+    getTeacherName(teacherId) {
+      const match = this.teachers.find((t) => t.teacherId === teacherId);
+      return match ? `${match.firstName} ${match.lastName}` : "Staff Instructor";
+    },
+
+    /**
+     * Challenge (Search - 6%): Debounces typing and calls backend GET /search?q=...
+     */
+    onSearchInput() {
+      clearTimeout(this.searchTimer);
+      this.selectedTeacherId = "";
+      this.selectedTeacherInfo = null;
+
+      this.searchTimer = setTimeout(() => {
+        this.performBackendSearch();
+      }, 250);
+    },
+
+    /**
+     * Calls GET /search?q=... on the Express back-end via fetch().
+     */
+    performBackendSearch() {
+      const query = this.searchQuery.trim();
+      if (!query) {
+        this.fetchLessons();
+        return;
+      }
+
+      this.errorMessage = "";
+      fetch(`${API_BASE_URL}/search?q=${encodeURIComponent(query)}`)
+        .then((response) => {
+          if (!response.ok) {
+            throw new Error(`Search failed with status ${response.status}`);
+          }
+          return response.json();
+        })
+        .then((data) => {
+          this.lessons = this.applyCartSpaces(data);
+        })
+        .catch((error) => {
+          console.error("[Front-End] Backend search error:", error);
+          this.errorMessage = "Search request failed. Check your Express server connection.";
+        });
+    },
+
+    /**
+     * Clears the search input and reloads all lessons.
+     */
+    clearSearch() {
+      this.searchQuery = "";
+      this.fetchLessons();
+    },
+
+    /**
+     * Challenge (Teachers - 8%): Calls GET /teachers/:teacherId/lessons when a teacher is chosen.
+     */
+    selectTeacher(teacherId) {
+      this.selectedTeacherId = teacherId;
+      this.searchQuery = "";
+
+      if (!teacherId) {
+        this.selectedTeacherInfo = null;
+        this.fetchLessons();
+        return;
+      }
+
+      this.isLoading = true;
+      this.errorMessage = "";
+
+      fetch(`${API_BASE_URL}/teachers/${encodeURIComponent(teacherId)}/lessons`)
+        .then((response) => {
+          if (!response.ok) {
+            throw new Error(`Teacher lookup failed with status ${response.status}`);
+          }
+          return response.json();
+        })
+        .then((data) => {
+          this.selectedTeacherInfo = data.teacher;
+          this.lessons = this.applyCartSpaces(data.lessons || []);
+          this.isLoading = false;
+        })
+        .catch((error) => {
+          console.error("[Front-End] Failed to filter by teacher:", error);
+          this.errorMessage = "Could not load lessons for the selected teacher.";
+          this.isLoading = false;
+        });
+    },
+
+    /**
+     * Resets both search and teacher filters back to all lessons.
+     */
+    resetFilters() {
+      this.searchQuery = "";
+      this.selectedTeacherId = "";
+      this.selectedTeacherInfo = null;
+      this.fetchLessons();
     },
 
     /**
@@ -274,8 +417,14 @@ createApp({
           this.customerPhone = "";
           this.isSubmittingOrder = false;
 
-          // Refresh lessons from MongoDB to guarantee front-end and DB stay synced
-          this.fetchLessons();
+          // Reload active view (teacher filter, search, or all lessons) from MongoDB
+          if (this.selectedTeacherId) {
+            this.selectTeacher(this.selectedTeacherId);
+          } else if (this.searchQuery.trim()) {
+            this.performBackendSearch();
+          } else {
+            this.fetchLessons();
+          }
         })
         .catch((error) => {
           console.error("[Front-End] Checkout error:", error);
@@ -296,5 +445,6 @@ createApp({
 
   mounted() {
     this.fetchLessons();
+    this.fetchTeachers();
   }
 }).mount("#app");
