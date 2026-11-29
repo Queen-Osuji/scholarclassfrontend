@@ -7,7 +7,7 @@
 
 // Automatically uses localhost while developing locally, and your Render URL when deployed.
 // Update RENDER_API_URL once your Render backend is live in Phase 8.
-const RENDER_API_URL = "https://YOUR-STUDENT-ID-after-school.onrender.com";
+const RENDER_API_URL = "https://scholarclassbackend-1.onrender.com/api";
 const isLocalEnvironment =
   window.location.hostname === "localhost" ||
   window.location.hostname === "127.0.0.1" ||
