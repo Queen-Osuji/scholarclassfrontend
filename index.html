@@ -212,7 +212,7 @@
           </button>
         </section>
 
-        <!-- Lessons Grid (v-for requirement) -->
+        <!-- Lessons Grid (v-for) -->
         <section v-else class="lessons-grid" aria-label="Available lessons">
           <article
             v-for="lesson in sortedLessons"
@@ -220,14 +220,7 @@
             class="lesson-card"
           >
             <!-- Lesson Image (served from backend static middleware) + Font Awesome icon badge -->
-            <div class="card-media">
-              <img
-                v-if="lesson.image && !lesson._imageError"
-                :src="getImageUrl(lesson.image)"
-                :alt="lesson.topic + ' class banner'"
-                class="card-image"
-                v-on:error="lesson._imageError = true"
-              />
+           
               <div v-else class="card-image-fallback">
                 <i :class="lesson.icon || 'fa-solid fa-book'"></i>
               </div>

@@ -369,7 +369,7 @@ createApp({
         })),
         totalSpaces: this.cartTotalItems
       };
-
+ 
       // Fetch #2: Save new order with POST
       fetch(`${API_BASE_URL}/orders`, {
         method: "POST",
